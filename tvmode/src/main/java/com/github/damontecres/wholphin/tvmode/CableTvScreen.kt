@@ -413,7 +413,10 @@ private fun VideoSurface(
     }
     LaunchedEffect(player, epoch) {
         while (true) {
-            captions.redraw(visibleCues(player))
+            // Redrawing repaints the view, so only do it while there is something on it to repair; with no captions
+            // this is a reference comparison.
+            val now = visibleCues(player)
+            if (now.isEmpty()) captions.show(now) else captions.redraw(now)
             delay(CAPTION_CHECK_MS)
         }
     }
