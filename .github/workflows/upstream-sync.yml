@@ -36,6 +36,25 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
+      - name: Check SYNC_TOKEN
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          # A personal access token that has expired or been revoked is refused by git with the unhelpful "could not read
+          # Username ... terminal prompts disabled"; say what is wrong instead.
+          if [ -z "$SYNC_TOKEN" ]; then
+            echo "No SYNC_TOKEN secret: using the built-in token, which can't push upstream's workflow changes."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $SYNC_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}")
+          if [ "$code" != "200" ]; then
+            msg="The SYNC_TOKEN secret was refused by GitHub (HTTP $code): it has most likely expired or been revoked. Create a new personal access token (classic: repo and workflow scopes; fine-grained: this repository, with Contents, Pull requests and Workflows read/write) and save it over the SYNC_TOKEN secret under Settings > Secrets and variables > Actions. Choose a long expiry, or no expiry, so this doesn't recur. Then run this workflow again."
+            echo "::error::$msg"
+            { echo "### SYNC_TOKEN was refused (HTTP $code)"; echo "$msg"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "SYNC_TOKEN is accepted."
+
       - name: Checkout cable-tv
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
